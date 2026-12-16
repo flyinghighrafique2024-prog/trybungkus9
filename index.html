@@ -1,0 +1,1543 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>BungkusBalik × UiTM — Campus Reusable Container System</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Corporate Purple C50M100 (#800080) Color Config -->
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            uitm: {
+              50: '#fcf7fc',
+              100: '#f7eaf7',
+              200: '#efd3ef',
+              300: '#e2aee2',
+              400: '#cf7ecf',
+              500: '#b34db3',
+              600: '#991a99',
+              700: '#800080', /* C50 M100 Y0 K0 */
+              800: '#660066',
+              900: '#4d004d',
+              950: '#330033'
+            }
+          }
+        }
+      }
+    }
+  </script>
+  <!-- Html5-QRCode library for live camera scanning -->
+  <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+  <!-- Tone.js for scan & reward feedback sounds -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/tone/14.8.49/Tone.js"></script>
+  <!-- Inter & Plus Jakarta Sans Fonts -->
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      /* Exact CMYK(50%, 100%, 0%, 0%) -> RGB(128, 0, 128) -> #800080 */
+      --purple-c50m100: #800080;
+      --purple-c50m100-dark: #5e005e;
+      --purple-c50m100-light: #9e1c9e;
+    }
+
+    body {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      background-color: #f4e6f4;
+      background-image:
+        radial-gradient(circle at 15% 15%, rgba(128, 0, 128, 0.16) 0%, transparent 48%),
+        radial-gradient(circle at 85% 85%, rgba(128, 0, 128, 0.14) 0%, transparent 48%);
+    }
+    h1, h2, h3, .font-display {
+      font-family: 'Plus Jakarta Sans', 'Inter', sans-serif;
+    }
+
+    /* Panel entrance animation */
+    @keyframes fadeSlideUp {
+      from {
+        opacity: 0;
+        transform: translateY(8px);
+      }
+      to {
+        opacity: 1;
+        transform: translateY(0);
+      }
+    }
+    .animate-panel {
+      animation: fadeSlideUp 0.28s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    }
+
+    /* QR scanner laser line animation */
+    @keyframes scanLaser {
+      0%, 100% {
+        top: 12%;
+        opacity: 0.45;
+      }
+      50% {
+        top: 84%;
+        opacity: 1;
+      }
+    }
+    .scan-laser-line {
+      position: absolute;
+      left: 10%;
+      right: 10%;
+      height: 2.5px;
+      background: linear-gradient(90deg, transparent, #e879f9, #f5d0fe, #e879f9, transparent);
+      box-shadow: 0 0 12px #800080, 0 0 24px #d946ef;
+      border-radius: 999px;
+      animation: scanLaser 2.2s ease-in-out infinite;
+      pointer-events: none;
+      z-index: 20;
+    }
+
+    /* Camera scanner container styling */
+    #qr-reader,
+    #qr-reader-return {
+      width: 100%;
+      border-radius: 18px;
+      overflow: hidden;
+      background: #1c051c;
+      display: none;
+    }
+    #qr-reader.active,
+    #qr-reader-return.active {
+      display: block;
+    }
+    #qr-reader video,
+    #qr-reader-return video {
+      border-radius: 18px;
+      object-fit: cover;
+    }
+
+    /* Subtle pattern on header & member card based on Purple C50M100 (#800080) */
+    .purple-c50m100-surface {
+      background-color: #800080;
+      background-image:
+        radial-gradient(circle at 90% 10%, rgba(245, 184, 0, 0.22) 0%, transparent 48%),
+        radial-gradient(circle at 12% 88%, rgba(217, 70, 239, 0.28) 0%, transparent 46%),
+        linear-gradient(135deg, #5e005e 0%, #800080 55%, #991a99 100%);
+    }
+
+    /* Soft app shell surface in C50M100 tones */
+    .app-shell-surface {
+      background-color: #faf3fa;
+      background-image: linear-gradient(180deg, #f8edf8 0%, #fdf9fd 45%, #f6e9f6 100%);
+    }
+
+    /* Perforated voucher ticket styling */
+    .voucher-ticket {
+      position: relative;
+      background: linear-gradient(135deg, #fcf7fc 0%, #ffffff 100%);
+    }
+    .voucher-ticket::before,
+    .voucher-ticket::after {
+      content: '';
+      position: absolute;
+      top: 50%;
+      width: 14px;
+      height: 14px;
+      background-color: #ffffff;
+      border: 1px solid #efd3ef;
+      border-radius: 9999px;
+      transform: translateY(-50%);
+    }
+    .voucher-ticket::before {
+      left: -8px;
+    }
+    .voucher-ticket::after {
+      right: -8px;
+    }
+
+    /* Clean scrollbar */
+    ::-webkit-scrollbar {
+      width: 4px;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #cf7ecf;
+      border-radius: 999px;
+    }
+  </style>
+</head>
+<body class="text-slate-900 min-h-screen flex justify-center items-start sm:py-6 sm:px-3 selection:bg-uitm-200 selection:text-uitm-950">
+
+  <!-- Main Mobile Shell -->
+  <div class="w-full max-w-[430px] min-h-screen sm:min-h-[calc(100vh-3rem)] app-shell-surface backdrop-blur-md sm:rounded-[32px] shadow-2xl shadow-uitm-950/20 border-0 sm:border sm:border-uitm-200/80 flex flex-col overflow-hidden relative">
+
+    <!-- Floating Toast Popup (Auto-hide) -->
+    <div id="globalFeedback" class="fixed top-4 left-1/2 -translate-x-1/2 z-[60] w-[92%] max-w-[395px] pointer-events-none transition-all duration-300"></div>
+
+    <!-- Fullscreen Barcode Modal for Cafeteria Counter Scan -->
+    <div id="barcodeModal" style="display: none;" class="fixed inset-0 z-50 bg-uitm-950/80 backdrop-blur-sm flex items-center justify-center p-4">
+      <div class="w-full max-w-[395px] bg-white border border-uitm-200 rounded-3xl p-5 shadow-2xl animate-panel flex flex-col gap-3.5">
+        <div class="flex items-start justify-between gap-2">
+          <div>
+            <span class="inline-flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider bg-uitm-100 text-uitm-700 px-2.5 py-0.5 rounded-full">
+              <span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
+              Counter Redemption Barcode
+            </span>
+            <h3 id="barcodeModalTitle" class="text-base font-extrabold text-slate-900 mt-1.5">RM1.00 Discount</h3>
+            <p class="text-xs text-slate-500 mt-0.5">Show this barcode at the UiTM cafeteria counter to scan your discount.</p>
+          </div>
+          <button onclick="closeBarcodeModal()" aria-label="Close Barcode"
+            class="w-8 h-8 rounded-xl bg-uitm-50 hover:bg-uitm-100 text-uitm-800 flex items-center justify-center font-bold text-sm transition cursor-pointer shrink-0">
+            &#10005;
+          </button>
+        </div>
+
+        <!-- Large Barcode Display -->
+        <div class="bg-white border-2 border-dashed border-uitm-200 rounded-2xl p-4 flex flex-col items-center justify-center gap-2">
+          <div id="barcodeModalSvg" class="w-full flex justify-center"></div>
+          <div id="barcodeModalCode" class="font-mono text-sm font-extrabold tracking-[0.18em] text-slate-900">BB-D100-000000</div>
+          <div id="barcodeModalMeta" class="text-[11px] text-slate-500">-</div>
+        </div>
+
+        <button onclick="closeBarcodeModal()"
+          class="w-full bg-gradient-to-r from-uitm-800 to-uitm-700 hover:from-uitm-900 hover:to-uitm-800 active:scale-[0.99] transition text-white font-bold text-xs py-3 rounded-xl cursor-pointer">
+          Done
+        </button>
+      </div>
+    </div>
+
+    <!-- Return Station QR Scanner Modal (Opened when clicking Confirm Return) -->
+    <div id="returnScannerModal" style="display: none;" class="fixed inset-0 z-50 bg-uitm-950/80 backdrop-blur-sm flex items-center justify-center p-4">
+      <div class="w-full max-w-[395px] bg-white border border-uitm-200 rounded-3xl p-5 shadow-2xl animate-panel flex flex-col gap-3.5">
+        <div class="flex items-start justify-between gap-2">
+          <div>
+            <span class="inline-flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider bg-uitm-100 text-uitm-700 px-2.5 py-0.5 rounded-full">
+              <span class="w-2 h-2 rounded-full bg-uitm-700 animate-pulse"></span>
+              Return Station Scan
+            </span>
+            <h3 class="text-base font-extrabold text-slate-900 mt-1.5">
+              Return <span id="modalTargetContainerName" class="text-uitm-700">-</span>
+            </h3>
+            <p class="text-xs text-slate-500 mt-0.5 leading-relaxed">
+              Point your camera at the <strong>RETURN STATION</strong> QR code to confirm returning this container.
+            </p>
+          </div>
+          <button onclick="closeReturnScannerModal()" aria-label="Close Scanner"
+            class="w-8 h-8 rounded-xl bg-uitm-50 hover:bg-uitm-100 text-uitm-800 flex items-center justify-center font-bold text-sm transition cursor-pointer shrink-0">
+            &#10005;
+          </button>
+        </div>
+
+        <!-- Return Camera Container with Laser Animation -->
+        <div class="relative rounded-2xl overflow-hidden bg-uitm-950 min-h-[240px] flex items-center justify-center">
+          <div id="returnScannerLaser" class="scan-laser-line" style="display: none;"></div>
+          <div id="qr-reader-return" class="border-2 border-uitm-500/50 min-h-[240px]"></div>
+        </div>
+
+        <button onclick="closeReturnScannerModal()"
+          class="w-full bg-uitm-50 hover:bg-uitm-100 active:scale-[0.99] transition text-uitm-800 font-bold text-xs py-3 rounded-xl cursor-pointer">
+          Cancel &amp; Close Camera
+        </button>
+      </div>
+    </div>
+
+    <!-- Top Header with Modern Curve (Purple C50M100) -->
+    <header class="purple-c50m100-surface text-white px-5 pt-5 pb-7 relative overflow-hidden">
+      <!-- Decorative glow circle -->
+      <div class="w-36 h-36 rounded-full bg-fuchsia-300/15 blur-xl absolute -top-12 -right-10 pointer-events-none"></div>
+
+      <div class="flex items-center justify-between gap-2.5 relative z-10">
+        <div class="flex items-center gap-2.5 min-w-0">
+          <!-- BungkusBalik X UiTM Logo Pair -->
+          <div class="flex items-center gap-1.5 shrink-0">
+            <!-- BungkusBalik Leaf SVG Logo -->
+            <div class="w-10 h-10 rounded-2xl bg-white/15 backdrop-blur-md border border-white/25 flex items-center justify-center shadow-lg shadow-uitm-950/30" title="BungkusBalik">
+              <svg class="w-5 h-5 text-emerald-300" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M11 20A7 7 0 0 1 9.8 6.1C15.5 5 17 4.48 19 2c1 2 2 4.18 2 8 0 5.5-4.78 10-10 10Z"/>
+                <path d="M2 21c0-3 1.85-5.36 5.08-6C9.5 14.52 12 13 13 12"/>
+              </svg>
+            </div>
+
+            <!-- Collaboration X Symbol -->
+            <span class="text-xs font-extrabold text-amber-300 select-none">×</span>
+
+            <!-- UiTM Shield Logo -->
+            <div class="w-10 h-10 rounded-2xl bg-white border border-white/40 flex items-center justify-center shadow-lg shadow-uitm-950/30 p-1.5" title="Universiti Teknologi MARA (UiTM)">
+              <svg class="w-full h-full" viewBox="0 0 100 115" xmlns="http://www.w3.org/2000/svg">
+                <defs>
+                  <clipPath id="uitm-shield-clip">
+                    <path d="M 8 5 H 92 V 62 C 92 90 50 110 50 110 C 50 110 8 90 8 62 Z"/>
+                  </clipPath>
+                </defs>
+                <g clip-path="url(#uitm-shield-clip)">
+                  <!-- Top Navy Background -->
+                  <rect x="0" y="0" width="100" height="115" fill="#002366"/>
+                  <!-- UiTM Corporate Purple C50M100 Circle -->
+                  <circle cx="50" cy="68" r="44" fill="#800080"/>
+                  <!-- Gold Book/Rehal Motif -->
+                  <polygon points="50,11 78,21 50,31 22,21" fill="#F5B800"/>
+                  <polygon points="22,27 50,36 78,27 78,33 50,42 22,33" fill="#F5B800"/>
+                  <polygon points="22,38 50,47 78,38 78,44 50,53 22,44" fill="#F5B800"/>
+                  <polygon points="22,49 50,58 78,49 78,55 50,64 22,55" fill="#F5B800"/>
+                  <polygon points="22,60 50,69 78,60 78,66 50,75 22,66" fill="#F5B800"/>
+                  <!-- Crossed White Keris -->
+                  <g fill="#FFFFFF" stroke="#800080" stroke-width="1.2">
+                    <path d="M 22 96 L 28 90 L 25 87 L 32 82 L 73 71 L 78 73 L 71 77 L 33 88 L 28 94 Z"/>
+                    <path d="M 78 96 L 72 90 L 75 87 L 68 82 L 27 71 L 22 73 L 29 77 L 67 88 L 72 94 Z"/>
+                  </g>
+                </g>
+              </svg>
+            </div>
+          </div>
+
+          <!-- Main Title -->
+          <div class="min-w-0">
+            <div class="flex items-center gap-1.5 flex-wrap">
+              <h1 class="text-base sm:text-lg font-extrabold tracking-tight leading-none truncate">BungkusBalik</h1>
+              <span class="text-[10px] font-bold uppercase tracking-wider bg-amber-400/25 text-amber-200 border border-amber-300/40 px-2 py-0.5 rounded-full">
+                UiTM
+              </span>
+            </div>
+            <p class="text-[11px] text-fuchsia-100/90 mt-1 truncate">Campus Reusable Container Ecosystem</p>
+          </div>
+        </div>
+
+        <button id="logoutBtn" onclick="logoutStudent()" style="display: none;"
+          class="bg-white/15 hover:bg-white/25 active:scale-95 transition text-white border border-white/25 rounded-xl px-2.5 py-2 text-xs font-semibold flex items-center gap-1 cursor-pointer backdrop-blur-sm shrink-0">
+          <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/>
+          </svg>
+          <span>Logout</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- Floating 3-Tab Navigation Bar -->
+    <div class="px-4 -mt-4 relative z-20">
+      <nav class="grid grid-cols-3 bg-white/95 backdrop-blur-md border border-uitm-200/80 shadow-lg shadow-uitm-950/10 rounded-2xl p-1.5 gap-1" aria-label="Main Navigation">
+        <button id="tabBtn1" onclick="switchTab(1)"
+          class="tab-btn py-2.5 px-2 rounded-xl text-xs font-bold transition-all flex flex-col items-center justify-center gap-1 bg-gradient-to-r from-uitm-800 to-uitm-700 text-white shadow-md shadow-uitm-800/25 cursor-pointer">
+          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/>
+          </svg>
+          <span>Account &amp; Scan</span>
+        </button>
+
+        <button id="tabBtn2" onclick="switchTab(2)"
+          class="tab-btn py-2.5 px-2 rounded-xl text-xs font-semibold transition-all flex flex-col items-center justify-center gap-1 text-slate-600 hover:bg-uitm-50 cursor-pointer relative">
+          <div class="relative">
+            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z"/><path d="m3.3 7 8.7 5 8.7-5"/><path d="M12 22V12"/>
+            </svg>
+            <span id="navBadgeCount" style="display: none;" class="absolute -top-1.5 -right-2.5 bg-amber-500 text-white text-[9px] font-extrabold w-4 h-4 rounded-full flex items-center justify-center shadow">0</span>
+          </div>
+          <span>Active Containers</span>
+        </button>
+
+        <button id="tabBtn3" onclick="switchTab(3)"
+          class="tab-btn py-2.5 px-2 rounded-xl text-xs font-semibold transition-all flex flex-col items-center justify-center gap-1 text-slate-600 hover:bg-uitm-50 cursor-pointer">
+          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"/><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"/><path d="M4 22h16"/><path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22"/><path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22"/><path d="M18 2H6v7a6 6 0 0 0 12 0V2Z"/>
+          </svg>
+          <span>Rewards</span>
+        </button>
+      </nav>
+    </div>
+
+    <!-- Main Content -->
+    <main class="flex-1 p-4 sm:p-5 overflow-y-auto flex flex-col gap-4">
+
+      <!-- ========================================== -->
+      <!-- TAB 1: STUDENT ACCOUNT & QR SCANNER        -->
+      <!-- ========================================== -->
+      <section id="tab1" class="flex flex-col gap-4 animate-panel">
+
+        <!-- Login / Signup Section (Shown before login) -->
+        <div id="authSection" class="bg-white border border-uitm-200/70 rounded-3xl p-5 shadow-sm shadow-uitm-900/5">
+          <div class="text-center mb-4">
+            <div class="inline-flex items-center justify-center w-12 h-12 rounded-2xl bg-uitm-100 text-uitm-700 mb-2">
+              <svg class="w-6 h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/>
+              </svg>
+            </div>
+            <h2 class="text-base font-extrabold text-slate-900">BungkusBalik Student Portal</h2>
+            <p class="text-xs text-slate-500 mt-0.5">Sign up or log in using your Student ID</p>
+          </div>
+
+          <div class="grid grid-cols-2 bg-uitm-50 rounded-xl p-1 gap-1 mb-4 border border-uitm-100">
+            <button id="modeLoginBtn" onclick="setAuthMode('login')"
+              class="py-2 rounded-lg text-xs font-bold transition bg-white text-uitm-700 shadow-sm cursor-pointer">
+              Log In
+            </button>
+            <button id="modeSignupBtn" onclick="setAuthMode('signup')"
+              class="py-2 rounded-lg text-xs font-bold transition text-slate-500 hover:text-uitm-800 cursor-pointer">
+              Sign Up
+            </button>
+          </div>
+
+          <!-- Login Form -->
+          <form id="loginForm" onsubmit="handleLogin(event)" class="flex flex-col gap-3.5">
+            <div>
+              <label for="loginMatriks" class="block text-xs font-semibold text-slate-700 mb-1">Student ID</label>
+              <div class="relative">
+                <span class="absolute inset-y-0 left-3 flex items-center text-uitm-600/70">
+                  <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="16" rx="2"/><line x1="7" y1="8" x2="17" y2="8"/><line x1="7" y1="12" x2="13" y2="12"/></svg>
+                </span>
+                <input type="text" id="loginMatriks" placeholder="Example: 2025123456" required
+                  class="w-full pl-9 pr-3.5 py-2.5 bg-uitm-50/50 border border-uitm-200 rounded-xl text-sm focus:bg-white focus:outline-none focus:border-uitm-700 focus:ring-2 focus:ring-uitm-700/20 transition" />
+              </div>
+            </div>
+            <div>
+              <label for="loginPassword" class="block text-xs font-semibold text-slate-700 mb-1">Password</label>
+              <div class="relative">
+                <span class="absolute inset-y-0 left-3 flex items-center text-uitm-600/70">
+                  <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+                </span>
+                <input type="password" id="loginPassword" placeholder="Enter your password" required
+                  class="w-full pl-9 pr-3.5 py-2.5 bg-uitm-50/50 border border-uitm-200 rounded-xl text-sm focus:bg-white focus:outline-none focus:border-uitm-700 focus:ring-2 focus:ring-uitm-700/20 transition" />
+              </div>
+            </div>
+            <button type="submit"
+              class="w-full mt-1 bg-gradient-to-r from-uitm-800 to-uitm-700 hover:from-uitm-900 hover:to-uitm-800 active:scale-[0.99] transition text-white font-bold text-sm py-3 rounded-xl shadow-md shadow-uitm-800/25 cursor-pointer">
+              Log In Now
+            </button>
+          </form>
+
+          <!-- Sign Up Form -->
+          <form id="signupForm" onsubmit="handleSignup(event)" style="display: none;" class="flex flex-col gap-3.5">
+            <div>
+              <label for="signupName" class="block text-xs font-semibold text-slate-700 mb-1">Full Name</label>
+              <input type="text" id="signupName" placeholder="Enter your full name" required
+                class="w-full px-3.5 py-2.5 bg-uitm-50/50 border border-uitm-200 rounded-xl text-sm focus:bg-white focus:outline-none focus:border-uitm-700 focus:ring-2 focus:ring-uitm-700/20 transition" />
+            </div>
+            <div>
+              <label for="signupMatriks" class="block text-xs font-semibold text-slate-700 mb-1">Student ID</label>
+              <input type="text" id="signupMatriks" placeholder="Enter unique student ID" required
+                class="w-full px-3.5 py-2.5 bg-uitm-50/50 border border-uitm-200 rounded-xl text-sm focus:bg-white focus:outline-none focus:border-uitm-700 focus:ring-2 focus:ring-uitm-700/20 transition" />
+            </div>
+            <div>
+              <label for="signupPassword" class="block text-xs font-semibold text-slate-700 mb-1">Create Password</label>
+              <input type="password" id="signupPassword" placeholder="Minimum 6 characters" minlength="6" required
+                class="w-full px-3.5 py-2.5 bg-uitm-50/50 border border-uitm-200 rounded-xl text-sm focus:bg-white focus:outline-none focus:border-uitm-700 focus:ring-2 focus:ring-uitm-700/20 transition" />
+            </div>
+            <button type="submit"
+              class="w-full mt-1 bg-gradient-to-r from-uitm-800 to-uitm-700 hover:from-uitm-900 hover:to-uitm-800 active:scale-[0.99] transition text-white font-bold text-sm py-3 rounded-xl shadow-md shadow-uitm-800/25 cursor-pointer">
+              Register &amp; Save Account
+            </button>
+          </form>
+        </div>
+
+        <!-- Student Hub & QR Camera (Shown after login) -->
+        <div id="studentHubSection" style="display: none;" class="flex flex-col gap-4">
+
+          <!-- Student Digital Membership Card (Purple C50M100) -->
+          <div class="purple-c50m100-surface text-white rounded-3xl p-5 shadow-lg shadow-uitm-950/20 relative overflow-hidden">
+            <div class="flex items-center justify-between gap-3 mb-4">
+              <div class="flex items-center gap-3">
+                <div id="profileAvatar" class="w-11 h-11 rounded-2xl bg-white/20 backdrop-blur-md border border-white/30 flex items-center justify-center font-extrabold text-base text-white">
+                  BB
+                </div>
+                <div>
+                  <div class="flex items-center gap-1.5">
+                    <span id="ecoTierBadge" class="text-[10px] font-bold uppercase tracking-wider bg-amber-300/25 text-amber-100 border border-amber-300/30 px-2 py-0.5 rounded-full">
+                      Eco-Starter
+                    </span>
+                  </div>
+                  <div id="profileName" class="text-base font-extrabold tracking-tight mt-0.5">-</div>
+                  <div id="profileMatriks" class="text-xs text-fuchsia-100/85">Student ID: -</div>
+                </div>
+              </div>
+
+              <div class="text-right bg-black/20 backdrop-blur-sm border border-white/15 rounded-2xl px-3 py-2">
+                <div class="text-[10px] uppercase tracking-wider text-amber-200 font-semibold">EcoPoints</div>
+                <div id="profilePointsBig" class="text-xl font-extrabold text-white leading-tight">0</div>
+              </div>
+            </div>
+
+            <!-- Next Reward Progress Bar -->
+            <div class="bg-black/20 rounded-2xl p-3 border border-white/10">
+              <div class="flex justify-between text-[11px] text-fuchsia-100 mb-1.5">
+                <span id="nextRewardLabel">Reward goal: 100 pts</span>
+                <span id="nextRewardPercent" class="font-bold">0%</span>
+              </div>
+              <div class="w-full h-2 bg-white/15 rounded-full overflow-hidden">
+                <div id="ecoProgressBar" class="h-full bg-gradient-to-r from-amber-300 to-emerald-300 rounded-full transition-all duration-500" style="width: 0%;"></div>
+              </div>
+            </div>
+
+            <!-- Quick Stats -->
+            <div class="grid grid-cols-2 gap-2.5 mt-3">
+              <button onclick="switchTab(2)" class="bg-white/10 hover:bg-white/15 transition border border-white/15 rounded-2xl p-3 text-left cursor-pointer">
+                <div class="text-[11px] text-fuchsia-100/85">Active Containers</div>
+                <div class="flex items-baseline justify-between mt-0.5">
+                  <span id="homeActiveCount" class="text-xl font-extrabold text-white">0</span>
+                  <span class="text-[10px] text-amber-200 font-semibold">View &rarr;</span>
+                </div>
+              </button>
+              <button onclick="switchTab(3)" class="bg-white/10 hover:bg-white/15 transition border border-white/15 rounded-2xl p-3 text-left cursor-pointer">
+                <div class="text-[11px] text-fuchsia-100/85">Returned</div>
+                <div class="flex items-baseline justify-between mt-0.5">
+                  <span id="homeReturnedCount" class="text-xl font-extrabold text-white">0</span>
+                  <span class="text-[10px] text-amber-200 font-semibold">Impact &rarr;</span>
+                </div>
+              </button>
+            </div>
+          </div>
+
+          <!-- Live QR Camera Scanner Card -->
+          <div class="bg-white border border-uitm-200/70 rounded-3xl p-5 shadow-sm shadow-uitm-900/5">
+            <div class="flex items-center justify-between mb-1.5">
+              <h2 class="text-sm font-extrabold text-slate-900 flex items-center gap-2">
+                <span class="w-2.5 h-2.5 rounded-full bg-uitm-700 animate-pulse"></span>
+                Live QR Camera Scanner
+              </h2>
+            </div>
+            <p class="text-xs text-slate-500 leading-relaxed">
+              Scan a container QR code to borrow or scan a <strong class="text-uitm-800">RETURN STATION</strong> QR code to return containers.
+            </p>
+
+            <div class="flex flex-col gap-2.5 mt-3.5">
+              <button id="toggleCameraBtn" onclick="toggleCameraScanner('borrow')"
+                class="w-full bg-gradient-to-r from-uitm-800 to-uitm-700 hover:from-uitm-900 hover:to-uitm-800 active:scale-[0.99] transition text-white font-bold text-sm py-3.5 rounded-2xl shadow-md shadow-uitm-800/25 flex items-center justify-center gap-2 cursor-pointer">
+                <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z"/><circle cx="12" cy="13" r="3"/>
+                </svg>
+                <span id="toggleCameraLabel">Enable QR Camera</span>
+              </button>
+
+              <!-- Camera Container with Laser Animation -->
+              <div class="relative rounded-2xl overflow-hidden">
+                <div id="scannerLaser" class="scan-laser-line" style="display: none;"></div>
+                <div id="qr-reader" class="border-2 border-uitm-600/50 min-h-[230px]"></div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ========================================== -->
+      <!-- TAB 2: ACTIVE CONTAINERS                   -->
+      <!-- ========================================== -->
+      <section id="tab2" style="display: none;" class="flex-col gap-3 animate-panel">
+        <div id="tab2LoginPrompt" class="bg-white border border-uitm-200/70 rounded-3xl p-6 text-center text-xs text-slate-500">
+          Please log in on the <strong class="text-uitm-800">Account &amp; Scan</strong> tab to view your active containers.
+        </div>
+
+        <div id="activeLoansContainer" style="display: none;" class="flex flex-col gap-3"></div>
+      </section>
+
+      <!-- ========================================== -->
+      <!-- TAB 3: REWARDS & IMPACT                    -->
+      <!-- ========================================== -->
+      <section id="tab3" style="display: none;" class="flex-col gap-4 animate-panel">
+        <div id="tab3LoginPrompt" class="bg-white border border-uitm-200/70 rounded-3xl p-6 text-center text-xs text-slate-500">
+          Please log in on the <strong class="text-uitm-800">Account &amp; Scan</strong> tab to view your EcoPoints, rewards, and sustainability impact.
+        </div>
+
+        <div id="rewardsImpactContainer" style="display: none;" class="flex flex-col gap-4">
+          <!-- Sustainability Impact Card -->
+          <div class="bg-white border border-uitm-200/70 rounded-3xl p-5 shadow-sm shadow-uitm-900/5">
+            <div class="flex items-center justify-between mb-3">
+              <h2 class="text-sm font-extrabold text-slate-900">Your Sustainability Impact</h2>
+              <span class="text-[11px] font-semibold text-uitm-700 bg-uitm-100 px-2.5 py-0.5 rounded-full">UiTM Green Campus</span>
+            </div>
+            <div class="grid grid-cols-2 gap-3">
+              <div class="bg-gradient-to-br from-uitm-50 to-fuchsia-50/70 border border-uitm-200/70 rounded-2xl p-3.5">
+                <div class="w-8 h-8 rounded-xl bg-uitm-700/10 text-uitm-700 flex items-center justify-center mb-2">
+                  <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><polyline points="20 6 9 17 4 12"/></svg>
+                </div>
+                <div id="impactReturned" class="text-2xl font-extrabold text-uitm-800">0</div>
+                <div class="text-[11px] text-slate-600 font-medium mt-0.5">Containers Returned</div>
+              </div>
+
+              <div class="bg-gradient-to-br from-emerald-50 to-teal-50/60 border border-emerald-200/70 rounded-2xl p-3.5">
+                <div class="w-8 h-8 rounded-xl bg-emerald-700/10 text-emerald-800 flex items-center justify-center mb-2">
+                  <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M11 20A7 7 0 0 1 9.8 6.1C15.5 5 17 4.48 19 2c1 2 2 4.18 2 8 0 5.5-4.78 10-10 10Z"/></svg>
+                </div>
+                <div id="impactPlastic" class="text-2xl font-extrabold text-emerald-800">0 units</div>
+                <div class="text-[11px] text-slate-600 font-medium mt-0.5">Plastic Prevented</div>
+              </div>
+            </div>
+          </div>
+
+          <!-- 10 EcoPoints Redemptions List -->
+          <div class="bg-white border border-uitm-200/70 rounded-3xl p-5 shadow-sm shadow-uitm-900/5">
+            <div class="flex items-center justify-between mb-3.5">
+              <h2 class="text-sm font-extrabold text-slate-900">EcoPoints Redemptions</h2>
+              <span class="text-xs font-extrabold text-uitm-800 bg-uitm-100 px-3 py-1 rounded-full">
+                Balance: <span id="rewardCurrentPoints">0</span> pts
+              </span>
+            </div>
+
+            <div id="rewardsCatalogList" class="flex flex-col gap-2.5"></div>
+
+            <!-- Redeemed Vouchers & Barcodes -->
+            <div class="mt-5 pt-4 border-t border-uitm-100">
+              <div class="flex items-center justify-between mb-2.5">
+                <h3 class="text-xs font-extrabold text-slate-700 uppercase tracking-wider">Redeemed Vouchers &amp; Barcodes</h3>
+                <span class="text-[10px] font-semibold text-uitm-700">Tap barcode to enlarge</span>
+              </div>
+              <div id="voucherList" class="flex flex-col gap-3"></div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+    </main>
+  </div>
+
+  <script>
+    /**
+     * BungkusBalik — Core Campus Application Logic
+     * Supports student registration/login, live QR camera scanning,
+     * 24-hour container loan tracking, EcoPoints, 10 discount rewards,
+     * and automatic barcode generation for each redeemed voucher.
+     */
+
+    // Local storage keys and system constants
+    const STORAGE_USERS_KEY = "bungkusbalik_users_v1";
+    const STORAGE_SESSION_KEY = "bungkusbalik_session_matriks_v1";
+    const POINTS_PER_RETURN = 20;
+    const LOAN_WINDOW_HOURS = 24;
+
+    // 10 Discount Rewards & EcoPoints Costs
+    const REWARDS_CATALOG = [
+      { id: 1, title: "RM1.00 Discount", cost: 100, prefix: "BB-D100" },
+      { id: 2, title: "RM1.50 Discount", cost: 150, prefix: "BB-D150" },
+      { id: 3, title: "RM2.00 Discount", cost: 180, prefix: "BB-D200" },
+      { id: 4, title: "RM2.50 Discount", cost: 220, prefix: "BB-D250" },
+      { id: 5, title: "RM3.00 Discount", cost: 250, prefix: "BB-D300" },
+      { id: 6, title: "RM4.00 Discount", cost: 350, prefix: "BB-D400" },
+      { id: 7, title: "RM5.00 Discount", cost: 450, prefix: "BB-D500" },
+      { id: 8, title: "RM6.50 Discount", cost: 600, prefix: "BB-D650" },
+      { id: 9, title: "RM8.00 Discount", cost: 800, prefix: "BB-D800" },
+      { id: 10, title: "RM10.00 Discount", cost: 1000, prefix: "BB-D1000" }
+    ];
+
+    // Fallback memory if browser restricts localStorage
+    let memoryUsers = {};
+    let memorySession = null;
+
+    // Official container catalog
+    const CONTAINER_CATALOG = {
+      "BEKAS 001": {
+        id: "BEKAS 001",
+        label: "BORROW QR #1 — CONTAINER 001",
+        location: "Main Cafeteria"
+      },
+      "BEKAS 002": {
+        id: "BEKAS 002",
+        label: "BORROW QR #2 — CONTAINER 002",
+        location: "Main Cafeteria"
+      },
+      "BEKAS 003": {
+        id: "BEKAS 003",
+        label: "BORROW QR #3 — CONTAINER 003",
+        location: "Main Cafeteria"
+      }
+    };
+
+    let html5QrCode = null;
+    let activeScannerContext = null; // 'borrow' | 'return' | null
+    let pendingReturnContainerId = null; // Container ID waiting for Return Station QR scan
+    let isProcessingScan = false;
+    let countdownInterval = null;
+    let toastTimer = null;
+
+    // HTML escaping helper to prevent XSS
+    function escapeHtml(str) {
+      return String(str ?? "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#39;");
+    }
+
+    /**
+     * Deterministic Code-128 Style SVG Barcode Generator based on voucher code
+     */
+    function generateBarcodeSvg(codeText, height = 46) {
+      const clean = String(codeText || "BB-CODE-000000").toUpperCase();
+      const startPattern = [2, 1, 1, 2, 1, 4];
+      const stopPattern = [2, 3, 3, 1, 1, 1, 2];
+      const bars = [...startPattern];
+
+      for (let i = 0; i < clean.length; i++) {
+        const charCode = clean.charCodeAt(i);
+        const b1 = (charCode % 3) + 1;
+        const s1 = ((charCode >> 1) % 3) + 1;
+        const b2 = ((charCode >> 2) % 3) + 1;
+        const s2 = ((charCode >> 3) % 2) + 1;
+        const b3 = 1;
+        const s3 = Math.max(1, 11 - (b1 + s1 + b2 + s2 + b3));
+        bars.push(b1, s1, b2, s2, b3, s3);
+      }
+      bars.push(...stopPattern);
+
+      const quietZone = 8;
+      let x = quietZone;
+      const rects = [];
+
+      bars.forEach((width, index) => {
+        if (index % 2 === 0) {
+          rects.push(`<rect x="${x}" y="0" width="${width}" height="${height}" fill="#111827" />`);
+        }
+        x += width;
+      });
+
+      const totalWidth = x + quietZone;
+      return `
+        <svg viewBox="0 0 ${totalWidth} ${height}" class="w-full h-[${height}px] max-w-[260px]" preserveAspectRatio="none" role="img" aria-label="Barcode ${escapeHtml(clean)}">
+          <rect x="0" y="0" width="${totalWidth}" height="${height}" fill="#ffffff" />
+          ${rects.join("")}
+        </svg>
+      `;
+    }
+
+    function openBarcodeModal(code) {
+      const user = getCurrentUser();
+      if (!user || !Array.isArray(user.vouchers)) return;
+      const voucher = user.vouchers.find((v) => v.code === code);
+      if (!voucher) return;
+
+      document.getElementById("barcodeModalTitle").textContent = voucher.title;
+      document.getElementById("barcodeModalSvg").innerHTML = generateBarcodeSvg(voucher.code, 76);
+      document.getElementById("barcodeModalCode").textContent = voucher.code;
+      document.getElementById("barcodeModalMeta").textContent =
+        `Student ID: ${user.matriks} • Redeemed: ${formatDateTime(voucher.redeemedAt)}`;
+      document.getElementById("barcodeModal").style.display = "flex";
+    }
+
+    function closeBarcodeModal() {
+      const modal = document.getElementById("barcodeModal");
+      if (modal) modal.style.display = "none";
+    }
+
+    // Gentle sound feedback using Tone.js
+    function playToneFeedback(type = "success") {
+      try {
+        if (!window.Tone) return;
+        const synth = new Tone.Synth({
+          oscillator: { type: "sine" },
+          envelope: { attack: 0.01, decay: 0.15, sustain: 0.05, release: 0.2 }
+        }).toDestination();
+
+        if (type === "success") {
+          synth.triggerAttackRelease("C5", "16n");
+          setTimeout(() => synth.triggerAttackRelease("G5", "16n"), 90);
+        } else {
+          synth.triggerAttackRelease("A3", "16n");
+        }
+      } catch (err) {
+        // Ignore audio errors if browser audio context is locked
+      }
+    }
+
+    function getUsers() {
+      try {
+        const raw = window.localStorage.getItem(STORAGE_USERS_KEY);
+        return raw ? JSON.parse(raw) : memoryUsers;
+      } catch (err) {
+        return memoryUsers;
+      }
+    }
+
+    function saveUsers(users) {
+      memoryUsers = users;
+      try {
+        window.localStorage.setItem(STORAGE_USERS_KEY, JSON.stringify(users));
+      } catch (err) {
+        // Fallback to memory if storage is full or blocked
+      }
+    }
+
+    function getCurrentMatriks() {
+      try {
+        return window.localStorage.getItem(STORAGE_SESSION_KEY) || memorySession;
+      } catch (err) {
+        return memorySession;
+      }
+    }
+
+    function setCurrentMatriks(matriks) {
+      memorySession = matriks;
+      try {
+        if (matriks) {
+          window.localStorage.setItem(STORAGE_SESSION_KEY, matriks);
+        } else {
+          window.localStorage.removeItem(STORAGE_SESSION_KEY);
+        }
+      } catch (err) {
+        // Fallback to memory
+      }
+    }
+
+    function getCurrentUser() {
+      const matriks = getCurrentMatriks();
+      if (!matriks) return null;
+      const users = getUsers();
+      return users[matriks] || null;
+    }
+
+    // Atomically update and persist current user record
+    function updateCurrentUser(mutatorFn) {
+      try {
+        const matriks = getCurrentMatriks();
+        if (!matriks) return false;
+        const users = getUsers();
+        const current = users[matriks];
+        if (!current) return false;
+
+        current.activeLoans = Array.isArray(current.activeLoans) ? current.activeLoans : [];
+        current.vouchers = Array.isArray(current.vouchers) ? current.vouchers : [];
+        current.points = Number(current.points) || 0;
+        current.returnedCount = Number(current.returnedCount) || 0;
+        current.plasticSaved = Number(current.plasticSaved) || 0;
+
+        mutatorFn(current);
+        users[matriks] = current;
+        saveUsers(users);
+        return true;
+      } catch (err) {
+        showFeedback("Error saving account changes.", "error");
+        return false;
+      }
+    }
+
+    function showFeedback(message, type = "success", duration = 2800) {
+      const box = document.getElementById("globalFeedback");
+      if (!box) return;
+
+      let styles = "bg-uitm-950/95 text-fuchsia-50 border-uitm-400/40";
+      let iconBg = "bg-emerald-500 text-white";
+      let icon = "&#10003;";
+      if (type === "error") {
+        styles = "bg-red-950/95 text-red-50 border-red-400/40";
+        iconBg = "bg-red-500 text-white";
+        icon = "!";
+      } else if (type === "warning") {
+        styles = "bg-amber-950/95 text-amber-50 border-amber-400/40";
+        iconBg = "bg-amber-500 text-white";
+        icon = "&#9888;";
+      }
+
+      if (toastTimer) {
+        clearTimeout(toastTimer);
+      }
+
+      box.innerHTML = `
+        <div class="p-3.5 rounded-2xl border text-xs font-medium leading-relaxed flex items-center gap-2.5 shadow-xl backdrop-blur-md animate-panel pointer-events-auto ${styles}">
+          <span class="w-5 h-5 rounded-full ${iconBg} flex items-center justify-center font-extrabold shrink-0 text-[11px]">${icon}</span>
+          <span class="flex-1">${escapeHtml(message)}</span>
+        </div>
+      `;
+
+      toastTimer = setTimeout(() => {
+        clearFeedback();
+      }, duration);
+    }
+
+    function clearFeedback() {
+      if (toastTimer) {
+        clearTimeout(toastTimer);
+        toastTimer = null;
+      }
+      const box = document.getElementById("globalFeedback");
+      if (box) box.innerHTML = "";
+    }
+
+    function formatDateTime(isoString) {
+      const date = new Date(isoString);
+      if (Number.isNaN(date.getTime())) return "-";
+      return date.toLocaleString("en-MY", {
+        day: "2-digit",
+        month: "short",
+        year: "numeric",
+        hour: "2-digit",
+        minute: "2-digit"
+      });
+    }
+
+    function getRemainingStats(borrowedAtIso) {
+      const totalMs = LOAN_WINDOW_HOURS * 60 * 60 * 1000;
+      const dueMs = new Date(borrowedAtIso).getTime() + totalMs;
+      const diffMs = dueMs - Date.now();
+      const pct = Math.max(0, Math.min(100, (diffMs / totalMs) * 100));
+
+      if (diffMs <= 0) {
+        return { label: "Exceeded 24-hour limit", pct: 0, overdue: true };
+      }
+
+      const hrs = Math.floor(diffMs / (1000 * 60 * 60));
+      const mins = Math.floor((diffMs % (1000 * 60 * 60)) / (1000 * 60));
+      const secs = Math.floor((diffMs % (1000 * 60)) / 1000);
+      return {
+        label: `${hrs}h ${mins}m ${secs}s remaining`,
+        pct,
+        overdue: false
+      };
+    }
+
+    // Switch between the 3 main tabs
+    async function switchTab(tabNumber) {
+      if (activeScannerContext) {
+        await closeReturnScannerModal();
+      }
+      closeBarcodeModal();
+
+      [1, 2, 3].forEach((num) => {
+        const btn = document.getElementById(`tabBtn${num}`);
+        const panel = document.getElementById(`tab${num}`);
+        if (!btn || !panel) return;
+        if (num === tabNumber) {
+          btn.className = "tab-btn py-2.5 px-2 rounded-xl text-xs font-bold transition-all flex flex-col items-center justify-center gap-1 bg-gradient-to-r from-uitm-800 to-uitm-700 text-white shadow-md shadow-uitm-800/25 cursor-pointer";
+          panel.style.display = "flex";
+        } else {
+          btn.className = "tab-btn py-2.5 px-2 rounded-xl text-xs font-semibold transition-all flex flex-col items-center justify-center gap-1 text-slate-600 hover:bg-uitm-50 cursor-pointer relative";
+          panel.style.display = "none";
+        }
+      });
+
+      renderUI();
+    }
+
+    // Switch between Login and Sign Up forms
+    function setAuthMode(mode) {
+      const isLogin = mode === "login";
+      const loginBtn = document.getElementById("modeLoginBtn");
+      const signupBtn = document.getElementById("modeSignupBtn");
+
+      loginBtn.className = isLogin
+        ? "py-2 rounded-lg text-xs font-bold transition bg-white text-uitm-700 shadow-sm cursor-pointer"
+        : "py-2 rounded-lg text-xs font-bold transition text-slate-500 hover:text-uitm-800 cursor-pointer";
+
+      signupBtn.className = !isLogin
+        ? "py-2 rounded-lg text-xs font-bold transition bg-white text-uitm-700 shadow-sm cursor-pointer"
+        : "py-2 rounded-lg text-xs font-bold transition text-slate-500 hover:text-uitm-800 cursor-pointer";
+
+      document.getElementById("loginForm").style.display = isLogin ? "flex" : "none";
+      document.getElementById("signupForm").style.display = isLogin ? "none" : "flex";
+      clearFeedback();
+    }
+
+    // Student registration using Student ID
+    function handleSignup(event) {
+      event.preventDefault();
+      try {
+        const name = document.getElementById("signupName").value.trim();
+        const matriks = document.getElementById("signupMatriks").value.trim().toUpperCase();
+        const password = document.getElementById("signupPassword").value;
+
+        if (!name || !matriks || password.length < 6) {
+          showFeedback("Please complete all fields with a password of at least 6 characters.", "error");
+          playToneFeedback("error");
+          return;
+        }
+
+        const users = getUsers();
+        if (users[matriks]) {
+          showFeedback(`Student ID ${matriks} is already registered. Please log in.`, "error");
+          playToneFeedback("error");
+          return;
+        }
+
+        users[matriks] = {
+          name,
+          matriks,
+          password,
+          points: 0,
+          returnedCount: 0,
+          plasticSaved: 0,
+          activeLoans: [],
+          vouchers: []
+        };
+
+        saveUsers(users);
+        setCurrentMatriks(matriks);
+        document.getElementById("signupForm").reset();
+        playToneFeedback("success");
+        showFeedback(`Account registered successfully for ${name} (${matriks}).`, "success");
+        renderUI();
+      } catch (err) {
+        showFeedback("Failed to register account. Please try again.", "error");
+      }
+    }
+
+    // Student login using Student ID & Password
+    function handleLogin(event) {
+      event.preventDefault();
+      try {
+        const matriks = document.getElementById("loginMatriks").value.trim().toUpperCase();
+        const password = document.getElementById("loginPassword").value;
+
+        const users = getUsers();
+        const account = users[matriks];
+
+        if (!account || account.password !== password) {
+          showFeedback("Invalid Student ID or password.", "error");
+          playToneFeedback("error");
+          return;
+        }
+
+        setCurrentMatriks(matriks);
+        document.getElementById("loginForm").reset();
+        playToneFeedback("success");
+        showFeedback(`Welcome back, ${account.name}!`, "success");
+        renderUI();
+      } catch (err) {
+        showFeedback("Error during login. Please try again.", "error");
+      }
+    }
+
+    async function logoutStudent() {
+      await closeReturnScannerModal();
+      closeBarcodeModal();
+      setCurrentMatriks(null);
+      showFeedback("You have been logged out.", "success");
+      renderUI();
+    }
+
+    // Parse QR payload including BUNGKUSBALIK:RETURN:STATION
+    function parseQrPayload(rawText) {
+      const normalized = (rawText || "").trim().toUpperCase();
+
+      if (
+        normalized === "BUNGKUSBALIK:RETURN:STATION" ||
+        normalized.includes("BUNGKUSBALIK:RETURN:STATION") ||
+        normalized.includes("STESEN PULANGAN") ||
+        normalized.includes("STESEN_PULANG") ||
+        normalized.includes("QR STESEN PULANG") ||
+        normalized.includes("RETURN STATION") ||
+        normalized === "PULANG" ||
+        normalized === "RETURN"
+      ) {
+        return { type: "RETURN_STATION" };
+      }
+
+      if (
+        normalized.includes("BEKAS 001") ||
+        normalized.includes("BEKAS-001") ||
+        normalized.includes("BB-001") ||
+        normalized.includes("PINJAM #1")
+      ) {
+        return { type: "BORROW", containerId: "BEKAS 001" };
+      }
+
+      if (
+        normalized.includes("BEKAS 002") ||
+        normalized.includes("BEKAS-002") ||
+        normalized.includes("BB-002") ||
+        normalized.includes("PINJAM #2")
+      ) {
+        return { type: "BORROW", containerId: "BEKAS 002" };
+      }
+
+      if (
+        normalized.includes("BEKAS 003") ||
+        normalized.includes("BEKAS-003") ||
+        normalized.includes("BB-003") ||
+        normalized.includes("PINJAM #3")
+      ) {
+        return { type: "BORROW", containerId: "BEKAS 003" };
+      }
+
+      return { type: "UNKNOWN", raw: rawText };
+    }
+
+    function processScannedCode(rawText, scanContext = "borrow") {
+      const user = getCurrentUser();
+      if (!user) {
+        showFeedback("Please log in first before scanning a QR code.", "error");
+        return;
+      }
+
+      const parsed = parseQrPayload(rawText);
+
+      // Return flow (after clicking Confirm Return)
+      if (scanContext === "return") {
+        const targetId = pendingReturnContainerId;
+        pendingReturnContainerId = null;
+
+        if (parsed.type !== "RETURN_STATION") {
+          playToneFeedback("error");
+          showFeedback(
+            "Invalid QR code for return. Please scan the RETURN STATION QR code (BUNGKUSBALIK:RETURN:STATION).",
+            "error",
+            3600
+          );
+          return;
+        }
+
+        if (targetId) {
+          returnSingleContainer(targetId);
+        } else {
+          returnAllActiveContainers();
+        }
+        return;
+      }
+
+      // Standard scan mode on Account & Scan tab
+      if (parsed.type === "UNKNOWN") {
+        playToneFeedback("error");
+        showFeedback(`Unrecognized QR code in BungkusBalik: "${rawText}"`, "error");
+        return;
+      }
+
+      if (parsed.type === "BORROW") {
+        borrowContainer(parsed.containerId);
+      } else if (parsed.type === "RETURN_STATION") {
+        returnAllActiveContainers();
+      }
+    }
+
+    function borrowContainer(containerId) {
+      const info = CONTAINER_CATALOG[containerId];
+      if (!info) {
+        showFeedback("Invalid container ID.", "error");
+        return;
+      }
+
+      const user = getCurrentUser();
+      if (!user) return;
+
+      const loans = Array.isArray(user.activeLoans) ? user.activeLoans : [];
+      const alreadyBorrowed = loans.some((loan) => loan.containerId === containerId);
+      if (alreadyBorrowed) {
+        playToneFeedback("error");
+        showFeedback(`You already have ${containerId} active. Please return it at a Return Station first.`, "warning");
+        return;
+      }
+
+      updateCurrentUser((u) => {
+        u.activeLoans.push({
+          containerId: info.id,
+          location: info.location,
+          borrowedAt: new Date().toISOString()
+        });
+      });
+
+      playToneFeedback("success");
+      showFeedback(`Borrowed ${info.id} (${info.location}). Return window: ${LOAN_WINDOW_HOURS} hours.`, "success");
+      renderUI();
+    }
+
+    // Start return flow: open QR camera when clicking "Confirm Return"
+    async function initiateContainerReturn(containerId) {
+      const user = getCurrentUser();
+      if (!user) return;
+
+      const loans = Array.isArray(user.activeLoans) ? user.activeLoans : [];
+      const exists = loans.some((loan) => loan.containerId === containerId);
+      if (!exists) {
+        showFeedback(`${containerId} is not in your active containers list.`, "warning");
+        return;
+      }
+
+      pendingReturnContainerId = containerId;
+      const modalEl = document.getElementById("returnScannerModal");
+      const targetNameEl = document.getElementById("modalTargetContainerName");
+      if (targetNameEl) targetNameEl.textContent = containerId;
+      if (modalEl) modalEl.style.display = "flex";
+
+      await toggleCameraScanner("return");
+    }
+
+    async function closeReturnScannerModal() {
+      pendingReturnContainerId = null;
+      const modalEl = document.getElementById("returnScannerModal");
+      if (modalEl) modalEl.style.display = "none";
+      await stopCameraScanner();
+    }
+
+    function returnSingleContainer(containerId) {
+      const user = getCurrentUser();
+      if (!user) return;
+
+      const loans = Array.isArray(user.activeLoans) ? user.activeLoans : [];
+      const idx = loans.findIndex((loan) => loan.containerId === containerId);
+      if (idx === -1) {
+        showFeedback(`${containerId} is not in your active containers list.`, "warning");
+        return;
+      }
+
+      updateCurrentUser((u) => {
+        u.activeLoans.splice(idx, 1);
+        u.returnedCount += 1;
+        u.plasticSaved += 1;
+        u.points += POINTS_PER_RETURN;
+      });
+
+      playToneFeedback("success");
+      showFeedback(
+        `${containerId} return confirmed! +${POINTS_PER_RETURN} EcoPoints and +1 plastic item prevented.`,
+        "success"
+      );
+      renderUI();
+    }
+
+    function returnAllActiveContainers() {
+      const user = getCurrentUser();
+      if (!user) return;
+
+      const loans = Array.isArray(user.activeLoans) ? user.activeLoans : [];
+      const count = loans.length;
+      if (count === 0) {
+        playToneFeedback("error");
+        showFeedback("No active containers available to return.", "warning");
+        return;
+      }
+
+      const earnedPoints = count * POINTS_PER_RETURN;
+
+      updateCurrentUser((u) => {
+        u.activeLoans = [];
+        u.returnedCount += count;
+        u.plasticSaved += count;
+        u.points += earnedPoints;
+      });
+
+      playToneFeedback("success");
+      showFeedback(
+        `Return Station confirmed ${count} container(s) returned! +${earnedPoints} EcoPoints and +${count} plastic item(s) prevented.`,
+        "success"
+      );
+      renderUI();
+    }
+
+    function redeemRewardById(rewardId) {
+      const reward = REWARDS_CATALOG.find((item) => item.id === rewardId);
+      if (!reward) return;
+
+      const user = getCurrentUser();
+      if (!user) return;
+
+      if (user.points < reward.cost) {
+        playToneFeedback("error");
+        showFeedback("Not enough EcoPoints for this redemption.", "error");
+        return;
+      }
+
+      const code = `${reward.prefix}-${Math.floor(100000 + Math.random() * 900000)}`;
+
+      updateCurrentUser((u) => {
+        u.points -= reward.cost;
+        u.vouchers.unshift({
+          rewardId: reward.id,
+          code,
+          title: reward.title,
+          cost: reward.cost,
+          redeemedAt: new Date().toISOString()
+        });
+      });
+
+      playToneFeedback("success");
+      showFeedback(`Redeemed! Barcode ${code} (${reward.title}) generated.`, "success");
+      renderUI();
+      openBarcodeModal(code);
+    }
+
+    // Live QR Camera Scanner (supports main scanner & return modal scanner)
+    async function toggleCameraScanner(context = "borrow") {
+      if (activeScannerContext === context) {
+        await stopCameraScanner();
+        return;
+      }
+
+      if (activeScannerContext && activeScannerContext !== context) {
+        await stopCameraScanner();
+      }
+
+      if (!window.Html5Qrcode) {
+        showFeedback("QR scanner library failed to load. Please refresh the page.", "error");
+        return;
+      }
+
+      const isReturn = context === "return";
+      const readerId = isReturn ? "qr-reader-return" : "qr-reader";
+      const laserId = isReturn ? "returnScannerLaser" : "scannerLaser";
+      const labelId = isReturn ? null : "toggleCameraLabel";
+
+      const readerEl = document.getElementById(readerId);
+      const laserEl = document.getElementById(laserId);
+      const labelEl = labelId ? document.getElementById(labelId) : null;
+
+      if (!readerEl) return;
+      readerEl.classList.add("active");
+      if (laserEl) laserEl.style.display = "block";
+
+      try {
+        html5QrCode = new Html5Qrcode(readerId);
+        await html5QrCode.start(
+          { facingMode: "environment" },
+          { fps: 10, qrbox: { width: 220, height: 220 } },
+          async (decodedText) => {
+            if (isProcessingScan) return;
+            isProcessingScan = true;
+            const currentCtx = context;
+            if (isReturn) {
+              const modalEl = document.getElementById("returnScannerModal");
+              if (modalEl) modalEl.style.display = "none";
+            }
+            await stopCameraScanner();
+            processScannedCode(decodedText, currentCtx);
+            isProcessingScan = false;
+          },
+          () => {}
+        );
+        activeScannerContext = context;
+        if (labelEl) labelEl.textContent = "Stop QR Camera";
+      } catch (err) {
+        readerEl.classList.remove("active");
+        if (laserEl) laserEl.style.display = "none";
+        activeScannerContext = null;
+        if (isReturn) {
+          pendingReturnContainerId = null;
+          const modalEl = document.getElementById("returnScannerModal");
+          if (modalEl) modalEl.style.display = "none";
+        }
+        if (labelEl) labelEl.textContent = "Enable QR Camera";
+        showFeedback(
+          "Unable to access camera. Please allow camera permissions in your browser.",
+          "warning"
+        );
+      }
+    }
+
+    async function stopCameraScanner() {
+      if (html5QrCode && activeScannerContext) {
+        try {
+          await html5QrCode.stop();
+          await html5QrCode.clear();
+        } catch (err) {
+          // Ignore camera stop errors
+        }
+      }
+      html5QrCode = null;
+      activeScannerContext = null;
+
+      ["qr-reader", "qr-reader-return"].forEach((id) => {
+        const el = document.getElementById(id);
+        if (el) el.classList.remove("active");
+      });
+
+      ["scannerLaser", "returnScannerLaser"].forEach((id) => {
+        const el = document.getElementById(id);
+        if (el) el.style.display = "none";
+      });
+
+      const labelEl = document.getElementById("toggleCameraLabel");
+      if (labelEl) labelEl.textContent = "Enable QR Camera";
+    }
+
+    function getStudentTier(returnedCount) {
+      if (returnedCount >= 15) return "Campus Eco-Hero";
+      if (returnedCount >= 5) return "Green Guardian";
+      return "Eco-Starter";
+    }
+
+    function getInitials(name) {
+      const parts = (name || "BB").trim().split(/\s+/);
+      if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
+      return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
+    }
+
+    // Render user interface
+    function renderUI() {
+      const user = getCurrentUser();
+      const logoutBtn = document.getElementById("logoutBtn");
+      const authSection = document.getElementById("authSection");
+      const studentHubSection = document.getElementById("studentHubSection");
+      const navBadgeCount = document.getElementById("navBadgeCount");
+
+      const tab2LoginPrompt = document.getElementById("tab2LoginPrompt");
+      const activeLoansContainer = document.getElementById("activeLoansContainer");
+
+      const tab3LoginPrompt = document.getElementById("tab3LoginPrompt");
+      const rewardsImpactContainer = document.getElementById("rewardsImpactContainer");
+
+      if (!user) {
+        logoutBtn.style.display = "none";
+        authSection.style.display = "block";
+        studentHubSection.style.display = "none";
+        navBadgeCount.style.display = "none";
+
+        tab2LoginPrompt.style.display = "block";
+        activeLoansContainer.style.display = "none";
+
+        tab3LoginPrompt.style.display = "block";
+        rewardsImpactContainer.style.display = "none";
+        return;
+      }
+
+      const activeLoans = Array.isArray(user.activeLoans) ? user.activeLoans : [];
+      const vouchers = Array.isArray(user.vouchers) ? user.vouchers : [];
+
+      logoutBtn.style.display = "flex";
+      authSection.style.display = "none";
+      studentHubSection.style.display = "flex";
+
+      tab2LoginPrompt.style.display = "none";
+      activeLoansContainer.style.display = "flex";
+
+      tab3LoginPrompt.style.display = "none";
+      rewardsImpactContainer.style.display = "flex";
+
+      // Active container count badge on navigation tab
+      if (activeLoans.length > 0) {
+        navBadgeCount.style.display = "flex";
+        navBadgeCount.textContent = String(activeLoans.length);
+      } else {
+        navBadgeCount.style.display = "none";
+      }
+
+      // Tab 1 Student Membership Card
+      document.getElementById("profileAvatar").textContent = getInitials(user.name);
+      document.getElementById("ecoTierBadge").textContent = getStudentTier(user.returnedCount);
+      document.getElementById("profileName").textContent = user.name;
+      document.getElementById("profileMatriks").textContent = `Student ID: ${user.matriks}`;
+      document.getElementById("profilePointsBig").textContent = String(user.points);
+      document.getElementById("homeActiveCount").textContent = String(activeLoans.length);
+      document.getElementById("homeReturnedCount").textContent = String(user.returnedCount);
+
+      // Next reward goal progress bar
+      const nextReward = REWARDS_CATALOG.find((item) => user.points < item.cost);
+      const targetPoints = nextReward ? nextReward.cost : 1000;
+      const progressPct = Math.min(100, Math.round((user.points / targetPoints) * 100));
+      document.getElementById("nextRewardLabel").textContent =
+        !nextReward ? "All rewards unlocked!" : `Reward goal: ${targetPoints} pts`;
+      document.getElementById("nextRewardPercent").textContent = `${progressPct}%`;
+      document.getElementById("ecoProgressBar").style.width = `${progressPct}%`;
+
+      // Tab 2 Active Containers
+      if (activeLoans.length === 0) {
+        activeLoansContainer.innerHTML = `
+          <div class="bg-white border border-uitm-200/70 rounded-3xl p-7 text-center flex flex-col items-center gap-2.5 shadow-sm shadow-uitm-900/5">
+            <div class="w-12 h-12 rounded-2xl bg-uitm-50 text-uitm-700 flex items-center justify-center">
+              <svg class="w-6 h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z"/><path d="m3.3 7 8.7 5 8.7-5"/><path d="M12 22V12"/></svg>
+            </div>
+            <div class="text-sm font-bold text-slate-800">No Active Containers</div>
+            <p class="text-xs text-slate-500 leading-relaxed max-w-[260px]">
+              Scan a container QR code using the camera on the first tab to start a loan.
+            </p>
+            <button onclick="switchTab(1)" class="mt-1 bg-uitm-700 hover:bg-uitm-800 text-white text-xs font-bold px-4 py-2.5 rounded-xl transition cursor-pointer">
+              Go to QR Scanner
+            </button>
+          </div>
+        `;
+      } else {
+        activeLoansContainer.innerHTML = activeLoans
+          .map((loan) => {
+            const timer = getRemainingStats(loan.borrowedAt);
+            const barColor = timer.overdue ? "bg-red-500" : timer.pct < 25 ? "bg-amber-500" : "bg-uitm-700";
+            return `
+              <div class="border border-uitm-200/70 rounded-3xl p-4 bg-white shadow-sm shadow-uitm-900/5 flex flex-col gap-3">
+                <div class="flex justify-between items-center gap-2">
+                  <div class="flex items-center gap-2.5">
+                    <div class="w-10 h-10 rounded-2xl bg-uitm-100 text-uitm-700 font-extrabold text-xs flex items-center justify-center">
+                      BB
+                    </div>
+                    <div>
+                      <span class="text-sm font-extrabold text-slate-900 block">${escapeHtml(loan.containerId)}</span>
+                      <span class="text-[11px] text-slate-500">${escapeHtml(loan.location)}</span>
+                    </div>
+                  </div>
+                  <button onclick="initiateContainerReturn('${escapeHtml(loan.containerId)}')"
+                    class="bg-gradient-to-r from-uitm-800 to-uitm-700 hover:from-uitm-900 hover:to-uitm-800 active:scale-95 transition text-white text-xs font-bold px-3.5 py-2.5 rounded-xl shadow-sm shadow-uitm-800/20 cursor-pointer">
+                    Confirm Return
+                  </button>
+                </div>
+
+                <!-- 24-Hour Countdown Bar -->
+                <div class="bg-uitm-50/60 rounded-2xl p-3 border border-uitm-100">
+                  <div class="flex justify-between items-center text-[11px] mb-1.5">
+                    <span class="text-slate-500">Borrowed: <strong class="text-slate-700">${escapeHtml(formatDateTime(loan.borrowedAt))}</strong></span>
+                    <span class="font-bold ${timer.overdue ? "text-red-600" : "text-uitm-700"}">${escapeHtml(timer.label)}</span>
+                  </div>
+                  <div class="w-full h-1.5 bg-uitm-100 rounded-full overflow-hidden">
+                    <div class="h-full ${barColor} rounded-full transition-all duration-500" style="width: ${timer.pct}%;"></div>
+                  </div>
+                </div>
+              </div>
+            `;
+          })
+          .join("");
+      }
+
+      // Tab 3 Impact & 10 Rewards
+      document.getElementById("impactReturned").textContent = String(user.returnedCount);
+      document.getElementById("impactPlastic").textContent = `${user.plasticSaved} units`;
+      document.getElementById("rewardCurrentPoints").textContent = String(user.points);
+
+      const rewardsCatalogEl = document.getElementById("rewardsCatalogList");
+      rewardsCatalogEl.innerHTML = REWARDS_CATALOG.map((reward) => {
+        const canRedeem = user.points >= reward.cost;
+        const formattedCost = reward.cost.toLocaleString("en-US");
+        return `
+          <div class="flex justify-between items-center gap-3 p-3 border border-uitm-200/70 rounded-2xl bg-uitm-50/40 hover:bg-uitm-50 transition">
+            <div class="flex items-center gap-2.5 min-w-0">
+              <div class="w-7 h-7 rounded-xl bg-uitm-100 text-uitm-800 font-extrabold text-[11px] flex items-center justify-center shrink-0">
+                ${reward.id}
+              </div>
+              <div class="truncate">
+                <div class="text-xs sm:text-sm font-bold text-slate-800 truncate">${escapeHtml(reward.title)}</div>
+                <div class="text-[11px] font-semibold text-uitm-700 mt-0.5">${formattedCost} EcoPoints</div>
+              </div>
+            </div>
+            <button onclick="redeemRewardById(${reward.id})" ${canRedeem ? "" : "disabled"}
+              class="bg-uitm-700 hover:bg-uitm-800 active:scale-95 disabled:bg-slate-200 disabled:text-slate-400 disabled:cursor-not-allowed text-white text-xs font-bold px-3.5 py-2 rounded-xl transition cursor-pointer shadow-sm shrink-0">
+              Redeem
+            </button>
+          </div>
+        `;
+      }).join("");
+
+      const voucherListEl = document.getElementById("voucherList");
+      if (vouchers.length === 0) {
+        voucherListEl.innerHTML = `<div class="text-xs text-slate-400 text-center py-3">No vouchers redeemed yet.</div>`;
+      } else {
+        voucherListEl.innerHTML = vouchers
+          .map(
+            (v) => `
+            <div class="voucher-ticket border border-uitm-200 rounded-2xl p-3.5 text-xs flex flex-col gap-2.5 shadow-xs">
+              <div class="flex justify-between items-start gap-2">
+                <div>
+                  <div class="flex items-center gap-1.5">
+                    <span class="text-sm font-extrabold text-uitm-800">${escapeHtml(v.title)}</span>
+                    <span class="text-[10px] font-semibold text-emerald-700 bg-emerald-100 px-1.5 py-0.5 rounded">ACTIVE</span>
+                  </div>
+                  <span class="text-[11px] text-slate-500 block mt-0.5">Redeemed: ${escapeHtml(formatDateTime(v.redeemedAt))}</span>
+                </div>
+                <button onclick="openBarcodeModal('${escapeHtml(v.code)}')"
+                  class="bg-uitm-700 hover:bg-uitm-800 text-white font-bold text-[11px] px-3 py-1.5 rounded-lg transition cursor-pointer shrink-0">
+                  Barcode
+                </button>
+              </div>
+
+              <!-- Barcode Graphic Directly on Ticket -->
+              <div onclick="openBarcodeModal('${escapeHtml(v.code)}')" title="Tap to view larger barcode"
+                class="bg-white border border-dashed border-uitm-200 rounded-xl py-2.5 px-3 flex flex-col items-center justify-center gap-1 cursor-pointer hover:border-uitm-400 transition">
+                ${generateBarcodeSvg(v.code, 42)}
+                <span class="font-mono text-[11px] font-bold tracking-[0.16em] text-slate-800">${escapeHtml(v.code)}</span>
+              </div>
+            </div>
+          `
+          )
+          .join("");
+      }
+    }
+
+    // Update countdown timer every second when active containers are visible
+    window.addEventListener("load", () => {
+      renderUI();
+      if (countdownInterval) {
+        clearInterval(countdownInterval);
+      }
+      countdownInterval = setInterval(() => {
+        const user = getCurrentUser();
+        const tab2El = document.getElementById("tab2");
+        const isTab2Visible = tab2El && tab2El.style.display !== "none";
+        if (user && Array.isArray(user.activeLoans) && user.activeLoans.length > 0 && isTab2Visible) {
+          renderUI();
+        }
+      }, 1000);
+    });
+  </script>
+</body>
+</html>
